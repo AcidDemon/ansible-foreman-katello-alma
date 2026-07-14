@@ -1,0 +1,28 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# Root/system oneshot — offline Foreman + Katello backup via foreman-maintain.
+# `foreman-maintain backup offline` stops the services, dumps Postgres + configs + Pulp
+# content + Candlepin into a timestamped subdir, then restarts them. It is the idiomatic
+# tool — do NOT hand-roll pg_dump.
+#
+# --skip-pulp-content (foreman_backup_skip_pulp_content) drops the (large) Pulp content from
+# the backup for a DB+config-only snapshot. Smaller and faster, but content must be re-synced
+# from upstream on restore — it is NOT a complete backup.
+set -eu
+
+foreman-maintain backup offline --assumeyes \
+{% if foreman_backup_skip_pulp_content | bool %}
+    --skip-pulp-content \
+{% endif %}
+    {{ foreman_backup_dir }}
+{% if foreman_backup_offsite | bool %}
+
+# VERIFY on first live run: offsite mirror of the backup dir to restic.
+export RESTIC_REPOSITORY='{{ foreman_backup_restic_repo }}'
+export RESTIC_PASSWORD='{{ vault_foreman_backup_password }}'
+restic backup --tag foreman {{ foreman_backup_dir }}
+restic forget --prune --tag foreman \
+    --keep-daily {{ foreman_backup_keep_daily }} \
+    --keep-weekly {{ foreman_backup_keep_weekly }} \
+    --keep-monthly {{ foreman_backup_keep_monthly }}
+{% endif %}

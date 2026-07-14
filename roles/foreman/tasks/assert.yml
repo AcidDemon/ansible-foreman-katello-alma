@@ -1,0 +1,11 @@
+---
+- name: Assert the Foreman admin password is real (no change-me placeholder)
+  ansible.builtin.assert:
+    that:
+      - vault_foreman_admin_password | default('') | length > 0
+      - "'change-me' not in (vault_foreman_admin_password | string)"
+    fail_msg: >-
+      Set a real vault_foreman_admin_password in inventory/group_vars/all/vault.yml
+      (generate with: openssl rand -base64 24), then ansible-vault encrypt it.
+    quiet: true
+  no_log: true

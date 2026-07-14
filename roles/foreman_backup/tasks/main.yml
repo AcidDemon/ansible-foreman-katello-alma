@@ -1,0 +1,68 @@
+---
+- name: Validate backup inputs
+  ansible.builtin.import_tasks: assert.yml
+  when: foreman_backup_enabled | bool
+
+- name: Install restic (offsite mirror only; from EPEL on EL9)
+  ansible.builtin.dnf:
+    name: [epel-release, restic]
+    state: present
+  when: foreman_backup_enabled | bool and foreman_backup_offsite | bool
+
+- name: Ensure the backup directory exists
+  ansible.builtin.file:
+    path: "{{ foreman_backup_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  when: foreman_backup_enabled | bool
+
+- name: Deploy the backup wrapper script
+  ansible.builtin.template:
+    src: foreman-backup.sh.j2
+    dest: "{{ foreman_backup_bin }}/foreman-backup"
+    owner: root
+    group: root
+    mode: "0700"
+  no_log: true
+  when: foreman_backup_enabled | bool
+
+- name: Deploy the backup service and timer (system scope)
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - foreman-backup.service
+    - foreman-backup.timer
+  notify: Reload systemd
+  when: foreman_backup_enabled | bool
+
+- name: Reload systemd so the new units are visible
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: foreman_backup_enabled | bool
+
+- name: Initialise the restic repository (offsite mirror only, idempotent)
+  environment:
+    RESTIC_REPOSITORY: "{{ foreman_backup_restic_repo }}"
+    RESTIC_PASSWORD: "{{ vault_foreman_backup_password }}"
+  ansible.builtin.command: restic init
+  register: restic_init
+  changed_when: "'created restic repository' in restic_init.stdout"
+  failed_when: >-
+    restic_init.rc != 0
+    and 'already initialized' not in restic_init.stderr
+    and 'already exists' not in restic_init.stderr
+  no_log: true
+  when: foreman_backup_enabled | bool and foreman_backup_offsite | bool
+
+- name: Enable the nightly backup timer
+  ansible.builtin.systemd_service:
+    name: foreman-backup.timer
+    enabled: true
+    state: started
+  when: foreman_backup_enabled | bool

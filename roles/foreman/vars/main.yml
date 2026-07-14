@@ -1,0 +1,28 @@
+---
+# foreman_fqdn is defined once in inventory/group_vars/all/main.yml (derived from
+# foreman_domain); the role just consumes it — no redefinition here.
+
+# IP the FQDN must resolve to for foreman-installer's dns check. Defaults to the host's
+# primary (default-route) interface; override if Foreman should answer on another IP.
+foreman_dns_ip: "{{ ansible_default_ipv4.address }}"
+
+# Postgres role + database foreman-installer uses (its answers default both to 'foreman').
+foreman_db_user: foreman
+foreman_db_name: foreman
+
+# foreman-installer arguments as an argv LIST (passed to command: argv, so no shell splitting
+# — a password with special chars is safe). This is the KATELLO scenario: Katello is enabled
+# by `--scenario katello`, NOT a plugin flag. The plugin set is still data-driven from
+# foreman_plugins / foreman_proxy_plugins (group_vars/all), so the whole build stays
+# declarative. --foreman-initial-* seed the first org/location/admin ONLY on the very first
+# run; --foreman-servername sets the Apache vhost + cert CN.
+foreman_installer_args: >-
+  {{ ['--scenario', 'katello',
+      '--foreman-initial-organization', foreman_initial_org,
+      '--foreman-initial-location', foreman_initial_location,
+      '--foreman-initial-admin-username', foreman_admin_user,
+      '--foreman-initial-admin-password', vault_foreman_admin_password,
+      '--foreman-servername', foreman_fqdn,
+      '--tuning', foreman_tuning]
+     + (foreman_plugins | map('regex_replace', '^', '--enable-foreman-plugin-') | list)
+     + (foreman_proxy_plugins | map('regex_replace', '^', '--enable-foreman-proxy-plugin-') | list) }}

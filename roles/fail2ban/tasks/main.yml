@@ -1,0 +1,57 @@
+---
+- name: Preflight assertions
+  ansible.builtin.import_tasks: assert.yml
+
+# fail2ban lives in EPEL on EL9. hardening_el 0.1.0 also ships a fail2ban role (its sshd
+# jail) — the two COEXIST by contributing different jails (this role adds [foreman-login]),
+# exactly like the Debian sibling. Each installs the package idempotently and owns its own
+# nftables table, so running both is safe. This role stays self-sufficient (ensures EPEL +
+# the package) so it also works standalone when the hardening layer is disabled.
+- name: Ensure EPEL is enabled (provides fail2ban on EL9)
+  ansible.builtin.dnf:
+    name: epel-release
+    state: present
+
+- name: Install fail2ban + nftables
+  ansible.builtin.dnf:
+    name: "{{ fail2ban_packages }}"
+    state: present
+  notify: Restart fail2ban
+
+- name: Install the Foreman login filter
+  ansible.builtin.copy:
+    src: filter.d/foreman-login.conf
+    dest: /etc/fail2ban/filter.d/foreman-login.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart fail2ban
+
+- name: Install the Foreman jail
+  ansible.builtin.template:
+    src: jail.d/foreman.conf.j2
+    dest: /etc/fail2ban/jail.d/foreman.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart fail2ban
+
+- name: Enable fail2ban
+  ansible.builtin.systemd_service:
+    name: fail2ban
+    enabled: true
+    state: started
+
+# The package may start fail2ban before the jail exists, and a play-end Restart can be
+# skipped if an earlier handler fails. Make sure the jail is actually loaded.
+- name: Check whether the foreman-login jail is loaded
+  ansible.builtin.command: fail2ban-client status foreman-login
+  register: f2b_foreman_jail
+  changed_when: false
+  failed_when: false
+
+- name: Restart fail2ban to load the foreman-login jail if missing
+  ansible.builtin.systemd_service:
+    name: fail2ban
+    state: restarted
+  when: f2b_foreman_jail.rc != 0

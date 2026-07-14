@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Nightly Foreman offline backup
+
+[Timer]
+OnCalendar={{ foreman_backup_calendar }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,115 @@
+---
+- name: Assert required Proxmox variables are set
+  ansible.builtin.assert:
+    that:
+      - pve_api_host | length > 0
+      - pve_api_token_secret | length > 0
+      - pve_vm_id | int > 0
+      - pve_template_vmid | int > 0
+    fail_msg: "pve_api_host / pve_api_token_secret / pve_vm_id / pve_template_vmid must be set."
+  when: provision_vm_enabled | bool
+
+- name: Load the deploy public key for cloud-init
+  ansible.builtin.set_fact:
+    pve_sshkey: "{{ lookup('ansible.builtin.file', pve_sshkey_file) }}"  # noqa: var-naming[no-role-prefix]
+  delegate_to: localhost
+  when: provision_vm_enabled | bool
+
+- name: Build the cloud-init ipconfig0 string
+  ansible.builtin.set_fact:
+    pve_ipconfig0: >-
+      {{ 'ip=dhcp' if (pve_vm_ip == 'dhcp')
+         else 'ip=' ~ pve_vm_ip ~ (',gw=' ~ pve_vm_gateway if pve_vm_gateway | length > 0 else '') }}
+  when: provision_vm_enabled | bool
+
+- name: Gather existing VMs on the node
+  community.proxmox.proxmox_vm_info:
+    api_host: "{{ pve_api_host }}"
+    api_user: "{{ pve_api_user }}"
+    api_token_id: "{{ pve_api_token_id }}"
+    api_token_secret: "{{ pve_api_token_secret }}"
+    validate_certs: "{{ pve_validate_certs }}"
+    node: "{{ pve_node }}"
+  delegate_to: localhost
+  no_log: true
+  register: pve_existing
+  when: provision_vm_enabled | bool
+
+- name: Determine whether the target VMID already exists
+  ansible.builtin.set_fact:
+    pve_vm_exists: >-
+      {{ pve_vm_id | int in (pve_existing.proxmox_vms | default([])
+         | map(attribute='vmid') | map('int') | list) }}
+  when: provision_vm_enabled | bool
+
+- name: Clone the template into the target VM
+  community.proxmox.proxmox_kvm:
+    api_host: "{{ pve_api_host }}"
+    api_user: "{{ pve_api_user }}"
+    api_token_id: "{{ pve_api_token_id }}"
+    api_token_secret: "{{ pve_api_token_secret }}"
+    validate_certs: "{{ pve_validate_certs }}"
+    node: "{{ pve_node }}"
+    clone: "{{ pve_template_vmid | string }}"
+    vmid: "{{ pve_template_vmid }}"
+    newid: "{{ pve_vm_id }}"
+    name: "{{ pve_vm_name }}"
+    storage: "{{ pve_storage }}"
+    full: true
+    timeout: 300
+  delegate_to: localhost
+  no_log: true
+  when: provision_vm_enabled | bool and not pve_vm_exists
+
+- name: Resize the system disk
+  community.proxmox.proxmox_disk:
+    api_host: "{{ pve_api_host }}"
+    api_user: "{{ pve_api_user }}"
+    api_token_id: "{{ pve_api_token_id }}"
+    api_token_secret: "{{ pve_api_token_secret }}"
+    validate_certs: "{{ pve_validate_certs }}"
+    vmid: "{{ pve_vm_id }}"
+    disk: "{{ pve_vm_disk }}"
+    size: "{{ pve_vm_disk_size }}"
+    state: resized
+  delegate_to: localhost
+  no_log: true
+  when: provision_vm_enabled | bool and not pve_vm_exists
+
+- name: Apply hardware and cloud-init configuration
+  community.proxmox.proxmox_kvm:
+    api_host: "{{ pve_api_host }}"
+    api_user: "{{ pve_api_user }}"
+    api_token_id: "{{ pve_api_token_id }}"
+    api_token_secret: "{{ pve_api_token_secret }}"
+    validate_certs: "{{ pve_validate_certs }}"
+    node: "{{ pve_node }}"
+    vmid: "{{ pve_vm_id }}"
+    cores: "{{ pve_vm_cores }}"
+    memory: "{{ pve_vm_memory }}"
+    net:
+      net0: "virtio,bridge={{ pve_vm_bridge }}"
+    ciuser: "{{ pve_vm_ci_user }}"
+    sshkeys: "{{ pve_sshkey }}"
+    ipconfig:
+      ipconfig0: "{{ pve_ipconfig0 }}"
+    nameservers: "{{ pve_vm_nameserver | default(omit, true) }}"
+    searchdomains: "{{ pve_vm_searchdomain | default(omit, true) }}"
+    update: true
+  delegate_to: localhost
+  no_log: true
+  when: provision_vm_enabled | bool
+
+- name: Ensure the VM is started
+  community.proxmox.proxmox_kvm:
+    api_host: "{{ pve_api_host }}"
+    api_user: "{{ pve_api_user }}"
+    api_token_id: "{{ pve_api_token_id }}"
+    api_token_secret: "{{ pve_api_token_secret }}"
+    validate_certs: "{{ pve_validate_certs }}"
+    node: "{{ pve_node }}"
+    vmid: "{{ pve_vm_id }}"
+    state: started
+  delegate_to: localhost
+  no_log: true
+  when: provision_vm_enabled | bool

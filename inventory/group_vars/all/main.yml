@@ -1,0 +1,66 @@
+---
+# deployment identity
+foreman_domain: foreman.example.com       # the FQDN Foreman/Apache terminates TLS on
+foreman_fqdn: "{{ foreman_domain }}"      # foreman-installer --foreman-servername
+timezone: Etc/UTC
+# base_el.os_base knobs (verified against acidnetworks.base_el 0.1.0: os_base_hostname /
+# os_base_fqdn / os_base_timezone / os_base_packages). Do NOT override os_base_packages —
+# its default already includes nftables (which base_firewall needs) + curl/ca-certificates/
+# python3/acl/sudo/dnf-plugins-core. foreman/tasks/hostname.yml fixes the /etc/hosts loopback
+# line that os_base writes when os_base_fqdn is set.
+os_base_hostname: "{{ foreman_domain.split('.')[0] }}"
+os_base_fqdn: "{{ foreman_domain }}"
+os_base_timezone: "{{ timezone }}"
+# proxmox provisioning (gated) — clone from the AlmaLinux 9 (GenericCloud) template
+provision_vm_enabled: false
+pve_api_host: pve.example.lan
+pve_api_user: root@pam
+pve_api_token_id: ansible
+pve_node: pve
+pve_template_vmid: 9992        # AlmaLinux 9 template you built (VERIFY id; NOT 9990/9999 = Debian)
+pve_vm_id: 1015
+pve_vm_name: foreman-katello
+# Katello sizing — 20 GB RAM is the installer FLOOR; 24 GB gives headroom + 4 GB swap.
+pve_vm_cores: 6
+pve_vm_memory: 24576           # >= 20480 REQUIRED for Katello (Candlepin + Pulp + Puma)
+pve_vm_disk_size: 200G         # /var/lib/pulp grows ~30 GB per synced OS; grow the LV, don't shrink this
+pve_vm_bridge: vmbr0
+pve_vm_ip: dhcp
+pve_validate_certs: false
+# foreman + katello app
+foreman_release: "3.19"        # current stable; EL9-only pairing with Katello 4.21
+katello_release: "4.21"
+foreman_admin_user: admin
+foreman_initial_org: "Default Organization"
+foreman_initial_location: "Default Location"
+
+# Foreman plugins — enabling a flag INSTALLS and configures the plugin, so the whole setup
+# (plugins included) is declarative here. Katello itself is enabled by `--scenario katello`
+# (roles/foreman/vars/main.yml), NOT a plugin flag. Each name -> --enable-foreman-plugin-<name>.
+# Full list: `foreman-installer --scenario katello --full-help | grep -oE 'enable-foreman-plugin-[a-z-]+'`.
+foreman_plugins:
+  - ansible            # run Ansible roles/playbooks from Foreman (default-on)
+  - bootdisk           # generate PXE-less boot ISOs (default-on)
+  - remote-execution   # run jobs/commands on managed hosts (REX)
+  - templates          # sync community provisioning + job templates
+# Smart-proxy side plugins -> --enable-foreman-proxy-plugin-<name>. NOTE the proxy flag names
+# differ from the server ones (REX is 'remote-execution-script', not 'remote-execution').
+foreman_proxy_plugins:
+  - ansible                    # smart-proxy Ansible runner (default-on)
+  - remote-execution-script    # smart-proxy REX ssh/script provider
+# firewall contract — Foreman self-terminates TLS; Pulp3 serves content on 443. NOTE the EL
+# port set DIFFERS from the Debian repo: smart proxy is 9090 (not 8443), 8000 is added for
+# provisioning, and 5646/5647/8443 are GONE (Qpid/katello-agent deprecated; content on 443).
+firewall_allow_tcp:
+  - 80      # Apache HTTP (foreman-installer redirects -> 443)
+  - 443     # Foreman web UI + REST API + Pulp3 content + subscriptions (Apache TLS)
+  - 8000    # provisioning: PXE/anaconda kickstart + boot files
+  - 8140    # Puppet server — agent check-in traffic
+  - 9090    # Foreman smart-proxy (foreman-proxy) HTTPS — 9090 on EL, not 8443
+  # - 1883  # add ONLY if you enable REX pull-mqtt (--foreman-proxy-plugin-remote-execution-script-mode=pull-mqtt)
+management_cidrs: ["10.0.0.0/8"]
+# fail2ban
+fail2ban_enabled: true
+# backups
+foreman_backup_enabled: false
+foreman_backup_dir: /srv/backups/foreman

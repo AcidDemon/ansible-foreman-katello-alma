@@ -1,0 +1,11 @@
+# Ansible vault (real secrets) and SSH private keys
+inventory/group_vars/all/vault.yml
+files/ssh/*-deploy
+!files/ssh/*-deploy.pub
+# Galaxy-vendored collections (incl. the private base_el/hardening_el) — never commit
+.ansible/
+# Vagrant / local state
+.vagrant/
+*.retry
+deploy.log
+tests.log

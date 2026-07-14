@@ -1,0 +1,26 @@
+---
+# Local libvirt/Vagrant lab (AlmaLinux 9). Throwaway values only — NOT for production.
+#   vagrant up            # HEAVY: 20 GB RAM, ~20-40 min Katello install
+#   ansible-playbook -i inventory/vagrant.yml site.yml --ask-vault-pass   (no vault -> just Enter)
+# NOTE: Foreman needs its FQDN to resolve ON the box; roles/foreman/tasks/hostname.yml pins
+# foreman-katello.local -> the box IP. Confirm resolution on first run (known lab gotcha).
+all:
+  children:
+    hardened_hosts:
+      children:
+        foreman_servers:
+    foreman_servers:
+      hosts:
+        foreman-katello-test:
+          ansible_host: 10.99.0.41
+          ansible_user: vagrant
+          ansible_ssh_private_key_file: .vagrant/machines/default/libvirt/private_key
+          ansible_ssh_common_args: "-F /dev/null -o IdentitiesOnly=yes -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no"  # noqa: yaml[line-length]
+          provision_vm_enabled: false
+          foreman_domain: foreman-katello.local
+          foreman_fqdn: foreman-katello.local
+          fail2ban_enabled: true
+          foreman_backup_enabled: false
+          management_cidrs: ["10.99.0.0/24"]
+          vault_foreman_admin_password: "labAdminPassw0rd!"
+          vault_pve_api_token_secret: ""

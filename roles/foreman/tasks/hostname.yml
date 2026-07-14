@@ -1,0 +1,28 @@
+---
+# foreman-installer has TWO strict preflight checks:
+#   - dns.rb:      the FQDN must resolve to a REAL interface IP, not 127.0.1.1.
+#   - hostname.rb: `hostname -f` must return the FQDN (a name containing a dot).
+# acidnetworks.base_el.os_base templates /etc/hosts and, when os_base_fqdn is set, puts the
+# FQDN on the 127.0.1.1 loopback line (same behaviour as base_debian.os_base). That loopback
+# entry resolves first and breaks BOTH installer checks. So: remove the 127.0.1.1 line and
+# pin the FQDN to the primary IP, FQDN first. Idempotent; override the IP via foreman_dns_ip.
+# (os_base runs before this role, so this converges every full site.yml run.)
+- name: Set the short hostname
+  ansible.builtin.hostname:
+    name: "{{ foreman_fqdn.split('.')[0] }}"
+
+- name: Remove the 127.0.1.1 loopback hostname line (breaks the dns + hostname checks)
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '^127\.0\.1\.1\s'
+    state: absent
+
+- name: Map the FQDN to the host's primary IP, FQDN first (hostname -f + dns check)
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: "^\\S+\\s+{{ foreman_fqdn | regex_escape }}(\\s|$)"
+    line: "{{ foreman_dns_ip }} {{ foreman_fqdn }} {{ foreman_fqdn.split('.')[0] }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"

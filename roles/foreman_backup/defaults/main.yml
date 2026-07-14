@@ -1,0 +1,20 @@
+---
+foreman_backup_enabled: false                  # opt-in; provision-foreman.yml runs the role only when true
+foreman_backup_dir: /srv/backups/foreman       # also in group_vars/all; foreman-maintain writes timestamped subdirs
+foreman_backup_calendar: "*-*-* 02:30:00"      # nightly 02:30 (offline backup = brief service downtime)
+foreman_backup_bin: /usr/local/sbin            # where the wrapper script lands
+
+# Katello backups include /var/lib/pulp content and can be TENS-HUNDREDS of GB once repos
+# are synced. Set true for a DB+config-only backup (--skip-pulp-content) — MUCH smaller, but
+# NOT a restorable-content backup (you'd re-sync content from upstream on restore). Leave
+# false for a full, self-contained backup and size foreman_backup_dir accordingly.
+foreman_backup_skip_pulp_content: false
+
+# Optional offsite mirror of the backup dir via restic.
+# VERIFY on first live run: set foreman_backup_restic_repo + vault_foreman_backup_password
+# (uncomment it in vault.yml) and confirm the restic repo is reachable.
+foreman_backup_offsite: false
+foreman_backup_restic_repo: "/srv/backups/foreman-restic"
+foreman_backup_keep_daily: 14
+foreman_backup_keep_weekly: 8
+foreman_backup_keep_monthly: 6

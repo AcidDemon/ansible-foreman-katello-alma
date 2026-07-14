@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Foreman offline backup (foreman-maintain)
+After=foreman.service
+
+[Service]
+Type=oneshot
+ExecStart={{ foreman_backup_bin }}/foreman-backup
+
+[Install]
+WantedBy=multi-user.target

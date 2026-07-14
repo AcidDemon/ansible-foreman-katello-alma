@@ -1,0 +1,20 @@
+---
+# Foreman + Katello release streams (overridable in group_vars/all/main.yml). Current stable
+# pairing as of mid-2026 is Foreman 3.19 <-> Katello 4.21, EL9-only. Bump both together as
+# new releases land (the pairing is fixed — see docs.theforeman.org release matrix).
+foreman_release: "3.19"
+katello_release: "4.21"
+foreman_admin_user: admin
+
+# Katello install seeds an initial Organization + Location on the FIRST run only.
+foreman_initial_org: "Default Organization"
+foreman_initial_location: "Default Location"
+
+# foreman-installer --tuning profile sized by fleet: default | medium | large |
+# extra-large | extra-extra-large. `default` fits <= a few hundred hosts.
+foreman_tuning: default
+
+# A first-time Katello install is a large Puppet apply (Candlepin + Pulp + certs + migrations)
+# — 20-40 min. Per-attempt timeout is generous; one retry converges a run that needs a 2nd pass.
+foreman_installer_timeout: 3600       # per-attempt command timeout (seconds)
+foreman_installer_retries: 1

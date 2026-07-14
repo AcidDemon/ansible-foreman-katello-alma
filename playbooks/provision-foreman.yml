@@ -1,0 +1,18 @@
+---
+- name: Provision the Foreman + Katello server
+  hosts: foreman_servers
+  become: true
+  gather_facts: true
+  # Order is load-bearing. base_firewall runs BEFORE foreman so 80/443/8000/8140/9090 are
+  # already open when foreman-installer runs its own post-install health probes.
+  # Foreman owns its TLS (foreman-installer provisions Apache on 443; Pulp3 serves content
+  # on 443 too) — there is NO reverse-proxy edge and NO container tier here.
+  # Role names verified against acidnetworks.base_el 0.1.0 (os_base + base_firewall).
+  roles:
+    - acidnetworks.base_el.os_base
+    - acidnetworks.base_el.base_firewall   # public 80/443/8000/8140/9090 + mgmt SSH (contract in group_vars/all)
+    - foreman
+    - role: fail2ban
+      when: fail2ban_enabled | bool
+    - role: foreman_backup
+      when: foreman_backup_enabled | bool

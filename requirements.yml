@@ -1,0 +1,16 @@
+---
+collections:
+  - name: community.general
+  - name: community.proxmox
+  - name: ansible.posix
+  # Shared layers (pinned). Install: ansible-galaxy collection install -r requirements.yml
+  # EL9 counterparts of the Debian base/hardening pair. Interface verified against the local
+  # 0.1.0 checkouts (base_el.{os_base,base_firewall}, hardening_el.harden). NOTE: until these
+  # repos are pushed + tagged on GitHub, `install -r` over git+ssh won't resolve — for local
+  # testing install from the sibling checkouts instead (see README "Local full-chain test").
+  - name: git+ssh://git@github.com/AcidDemon/ansible-base-el.git
+    type: git
+    version: v0.1.0
+  - name: git+ssh://git@github.com/AcidDemon/ansible-hardening-el.git
+    type: git
+    version: v0.1.0

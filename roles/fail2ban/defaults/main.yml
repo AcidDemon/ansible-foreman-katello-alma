@@ -1,0 +1,15 @@
+---
+# File-backend jail (Foreman logs to a plain file, not journald). `backend = auto` watches
+# the log via inotify when available and degrades to polling otherwise — no extra python
+# inotify package pinned here (the EL package name differs from Debian's; polling is fine
+# for a low-rate auth log).
+fail2ban_packages: [fail2ban, nftables]
+fail2ban_banaction: nftables-multiport
+fail2ban_foreman_logpath: /var/log/foreman/production.log
+fail2ban_foreman_maxretry: 5
+fail2ban_foreman_findtime: 3600    # 1h
+fail2ban_foreman_bantime: 86400    # 24h
+# never ban loopback
+fail2ban_ignoreip:
+  - 127.0.0.1/8
+  - ::1

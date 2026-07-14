@@ -1,0 +1,17 @@
+# {{ ansible_managed }}
+[DEFAULT]
+# nftables-multiport creates its OWN `inet f2b-table` (priority -1) and never flushes other
+# tables — coexists with base_el's firewall table and with EL9 firewalld's nftables backend.
+banaction = {{ fail2ban_banaction }}
+ignoreip  = {{ (fail2ban_ignoreip + (management_cidrs | default([]))) | join(' ') }}
+
+# FILE-backend jail on Foreman's Rails production log (no journald).
+[foreman-login]
+enabled  = true
+backend  = auto
+filter   = foreman-login
+logpath  = {{ fail2ban_foreman_logpath }}
+port     = http,https
+maxretry = {{ fail2ban_foreman_maxretry }}
+findtime = {{ fail2ban_foreman_findtime }}
+bantime  = {{ fail2ban_foreman_bantime }}

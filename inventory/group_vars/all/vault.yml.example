@@ -1,0 +1,8 @@
+---
+# Copy to vault.yml, set real values, then: ansible-vault encrypt vault.yml
+
+vault_foreman_admin_password: "change-me-admin"   # initial Foreman admin login password
+vault_pve_api_token_secret: "change-me-pve"       # Proxmox API token (provisioning only)
+
+# only if foreman_backup_offsite: true (restic mirror of the offline backup dir)
+vault_foreman_backup_password: "change-me-restic"

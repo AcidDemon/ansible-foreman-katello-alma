@@ -1,0 +1,4 @@
+---
+- name: Assert management_cidrs defined
+  ansible.builtin.assert:
+    that: management_cidrs | length > 0

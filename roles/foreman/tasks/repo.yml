@@ -1,0 +1,39 @@
+---
+# EL9 repository + package setup for Foreman + Katello (was apt/deb822 on Debian).
+# Three release RPMs drop the yum repos + GPG keys; the installer package pulls the rest.
+# On EL9 there is NO EPEL step, NO `dnf module reset/enable`, and NO SCL — the release
+# packages + foreman-installer manage the module streams themselves.
+#
+# NB: the upstream guide suggests a `dnf upgrade` here. We deliberately DON'T blanket-upgrade
+# the box on every run — a freshly provisioned Alma template has nothing to upgrade, and
+# auto-upgrading foreman/katello/pulpcore out-of-band is exactly what we disabled auto_updates
+# to prevent (Foreman upgrades must go through foreman-installer). Pre-update an existing box
+# by hand before converting it.
+#
+# VERIFY on first live run: the release/katello/openvox RPM URLs against
+# https://docs.theforeman.org/3.19/Installing_Server/index-katello.html
+- name: Install the Foreman el9 release RPM for {{ foreman_release }}
+  ansible.builtin.dnf:
+    name: "https://yum.theforeman.org/releases/{{ foreman_release }}/el9/x86_64/foreman-release.rpm"
+    disable_gpg_check: true          # trusts the release RPM itself; the repos it adds keep GPG on
+    state: present
+
+- name: Install the Katello el9 release RPM for {{ katello_release }}
+  ansible.builtin.dnf:
+    name: "https://yum.theforeman.org/katello/{{ katello_release }}/katello/el9/x86_64/katello-repos-latest.rpm"
+    disable_gpg_check: true
+    state: present
+
+# Foreman 3.19 pulls Puppet from the OpenVox 8 repo, NOT the old puppet-release. Its release
+# RPM owns the repo + current signing key (self-maintaining, survives key rotation).
+- name: Install the OpenVox 8 (Puppet) el9 release RPM
+  ansible.builtin.dnf:
+    name: "https://yum.voxpupuli.org/openvox8-release-el-9.noarch.rpm"
+    disable_gpg_check: true
+    state: present
+
+- name: Install foreman-installer-katello (refreshes repo metadata first)
+  ansible.builtin.dnf:
+    name: foreman-installer-katello
+    state: present
+    update_cache: true

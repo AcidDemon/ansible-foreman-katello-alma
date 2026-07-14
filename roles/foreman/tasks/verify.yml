@@ -1,0 +1,18 @@
+---
+# Apply-time health gate. Foreman answers on 443 behind its own Apache-terminated TLS
+# (self-signed CA unless you supplied certs), so validate_certs is off. `/` redirects an
+# unauthenticated request to the login page -> 302 (or 200 once loaded).
+# VERIFY on first live run: confirm the health path/codes for your Foreman version, and
+# that foreman_fqdn resolves ON the host (foreman-installer sets the Apache ServerName to
+# it; add /etc/hosts or DNS if the box can't resolve its own FQDN). `hammer ping` is the
+# richer alternative once hammer creds are configured for root.
+- name: Verify Foreman answers over HTTPS
+  ansible.builtin.uri:
+    url: "https://{{ foreman_fqdn }}/"
+    validate_certs: false
+    status_code: [200, 301, 302]
+  register: foreman_health
+  retries: 30
+  delay: 10
+  until: foreman_health.status in [200, 301, 302]
+  changed_when: false

@@ -1,0 +1,8 @@
+---
+exclude_paths:
+  - .ansible/
+  - .vagrant/
+  - docs/
+  - .superpowers/
+skip_list:
+  - var-naming[no-role-prefix]

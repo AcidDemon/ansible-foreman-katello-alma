@@ -1,0 +1,12 @@
+---
+- name: Provision the Foreman VM on Proxmox VE
+  hosts: foreman_servers
+  gather_facts: false
+  become: false
+  roles:
+    - proxmox_vm
+  post_tasks:
+    - name: Wait for SSH to come up on the new VM
+      ansible.builtin.wait_for_connection:
+        timeout: "{{ pve_wait_connection_timeout }}"
+      when: provision_vm_enabled | bool

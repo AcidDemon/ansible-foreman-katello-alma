@@ -1,0 +1,16 @@
+---
+# Role-internal tunables. The authoritative pve_* keys + provision_vm_enabled
+# live in inventory/group_vars/all/main.yml; do NOT redefine them here.
+pve_storage: local-lvm                                        # noqa: var-naming[no-role-prefix]
+pve_vm_disk: scsi0                                            # noqa: var-naming[no-role-prefix]
+# pve_vm_ci_user is the AlmaLinux GenericCloud default login user.
+pve_vm_ci_user: almalinux                                    # noqa: var-naming[no-role-prefix]
+pve_vm_gateway: ""                                           # noqa: var-naming[no-role-prefix]
+pve_vm_nameserver: ""                                        # noqa: var-naming[no-role-prefix]
+pve_vm_searchdomain: ""                                      # noqa: var-naming[no-role-prefix]
+# cloud-init deploy public key (private half never leaves the controller)
+pve_sshkey_file: "{{ playbook_dir }}/../files/ssh/foreman-deploy.pub"  # noqa: var-naming[no-role-prefix]
+# the vault-backed API token secret (real value supplied via vault.yml)
+pve_api_token_secret: "{{ vault_pve_api_token_secret }}"      # noqa: var-naming[no-role-prefix]
+# wait_for_connection budget after the VM boots (consumed by provision-vm.yml)
+pve_wait_connection_timeout: 300                              # noqa: var-naming[no-role-prefix]

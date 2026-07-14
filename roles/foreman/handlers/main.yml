@@ -1,0 +1,7 @@
+---
+# foreman-installer owns service state; this handler exists for future config drop-ins
+# that need a bounce without re-running the whole installer.
+- name: Restart foreman
+  ansible.builtin.systemd_service:
+    name: foreman.service
+    state: restarted

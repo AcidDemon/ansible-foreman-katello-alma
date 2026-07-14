@@ -1,0 +1,15 @@
+---
+- name: Validate backup inputs
+  ansible.builtin.assert:
+    that:
+      - foreman_backup_dir | length > 0
+      - >-
+        not (foreman_backup_offsite | bool)
+        or 'change-me' not in (vault_foreman_backup_password | default('change-me') | string)
+    fail_msg: >-
+      Set foreman_backup_dir, and if foreman_backup_offsite is true replace the
+      'change-me-*' placeholder in vault_foreman_backup_password (restic repo password)
+      in inventory/group_vars/all/vault.yml.
+    success_msg: "Backup config looks good."
+    quiet: true
+  no_log: true

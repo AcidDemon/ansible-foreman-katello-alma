@@ -1,0 +1,23 @@
+---
+# foreman-installer --scenario katello is a full Puppet apply that stands up Apache/TLS,
+# PostgreSQL, Puma, foreman-proxy, Pulp3, Candlepin and the enabled plugins. It is
+# idempotent and re-runnable; the play re-runs it every time and it converges.
+#
+# A FIRST Katello run is heavy (Candlepin + Pulp + cert gen + DB migrations) — 20-40 min —
+# hence the large per-attempt timeout and the retry-until-converge. Success is gated here:
+# if it never reaches rc==0 after retries, THIS task fails the play.
+#
+# ponytail: NO Debian-style createdb/createuser + Apache-restart recovery block. Those were
+# Debian-minimal cloud-image quirks (installer skipping CREATE DATABASE, :443 not yet bound
+# at registration). Re-add an EL-specific recovery only if a first live install proves it
+# needs one — don't port a workaround for a bug that may not exist here.
+- name: Run foreman-installer (katello scenario)
+  ansible.builtin.command:
+    argv: "{{ ['foreman-installer'] + foreman_installer_args }}"
+  register: foreman_installer
+  changed_when: foreman_installer.rc == 0
+  until: foreman_installer.rc == 0
+  retries: "{{ foreman_installer_retries }}"
+  delay: 30
+  timeout: "{{ foreman_installer_timeout }}"
+  no_log: true

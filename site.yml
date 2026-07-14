@@ -1,0 +1,12 @@
+---
+- name: Provision the VM on Proxmox (no-op unless provision_vm_enabled)
+  ansible.builtin.import_playbook: playbooks/provision-vm.yml
+
+- name: Provision the Foreman + Katello server
+  ansible.builtin.import_playbook: playbooks/provision-foreman.yml
+
+# foreman-installer (katello scenario) already configured the box; harden runs LAST so it
+# layers over (not before) the installer. See inventory/group_vars/hardened_hosts.yml for the
+# caveats — notably: SELinux must stay ENABLED for Katello, and AIDE re-baselines here.
+- name: Harden the host (base_firewall applied above; hardening adds the security layer)
+  ansible.builtin.import_playbook: acidnetworks.hardening_el.harden

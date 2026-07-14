@@ -1,0 +1,15 @@
+---
+- name: Preflight assertions
+  ansible.builtin.import_tasks: assert.yml
+
+- name: Configure the Foreman + Puppet apt repositories
+  ansible.builtin.import_tasks: repo.yml
+
+- name: Ensure the FQDN resolves to a real interface IP (foreman-installer dns check)
+  ansible.builtin.import_tasks: hostname.yml
+
+- name: Run foreman-installer
+  ansible.builtin.import_tasks: install.yml
+
+- name: Verify Foreman is answering
+  ansible.builtin.import_tasks: verify.yml

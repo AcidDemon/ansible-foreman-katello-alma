@@ -1,0 +1,71 @@
+---
+# Hardening layer (fleet template). Applied via the `hardened_hosts` supergroup +
+# `import_playbook: acidnetworks.hardening_el.harden` (final play in site.yml).
+#
+# Knob names verified against acidnetworks.hardening_el 0.1.0 (harden.yml entrypoint; roles:
+# accounts auditd aide auto_updates crowdsec fail2ban hardening_misc lynis os_base
+# rootkit_scanners security_reporting ssh_2fa ssh_hardening sysctl_hardening time_sync).
+#
+# FOREMAN/KATELLO CAVEATS — order and platform matter. foreman-installer (katello scenario)
+# is itself a Puppet run that OWNS sysctls, the Apache/foreman-proxy/Puma services, SELinux
+# contexts, and firewall expectations, and it REWRITES its managed configs on every run. So:
+#   * harden runs AFTER the installer (last play in site.yml) — never before, or the installer
+#     clobbers the hardening deltas.
+#   * SELinux MUST stay ENABLED (enforcing or permissive) — Katello requires it and the
+#     installer manages its own contexts/booleans. Neither base_el nor hardening_el touches
+#     SELinux, so it stays at the AlmaLinux image default (enforcing). Nothing to set — just
+#     do not add a layer that disables it.
+#   * re-running foreman-installer later touches AIDE-tracked files, so AIDE must be
+#     RE-INITIALISED after any installer run (aide_init below re-baselines on this pass;
+#     re-run harden, or `aideinit`, after a manual foreman-installer invocation).
+#   * do NOT let hardening restrict 80/443/8000/8140/9090 — the Foreman/Puppet/smart-proxy/
+#     provisioning contract (see group_vars/all firewall_allow_tcp). 22 stays limited to
+#     management_cidrs.
+#   * no layer may `flush ruleset` — it would wipe the base firewall + fail2ban's f2b-table
+#     mid-run.
+
+# os_base already runs in the provision play (acidnetworks.base_el.os_base) -> skip
+# hardening's duplicate os_base. No local time_sync -> hardening's chrony manages time.
+harden_manage_os_base: false
+
+# Identity / access. ssh_hardening self-heals admin/deploy/connecting users into
+# ssh_allow_groups before AllowGroups goes live. ssh_port + management_cidrs come from
+# group_vars/all. NOTE: EL uses the `wheel` group for sudo (not Debian's `sudo`).
+admin_user: "{{ ansible_user | default('root') }}"
+deploy_user: ansible
+ssh_allow_groups:
+  - wheel
+
+# Safety net — never brick a remote box on SSH hardening.
+harden_safe_rollback: true
+harden_rollback_minutes: 20
+
+# Detection / response
+crowdsec_enabled: true
+crowdsec_console_enroll: false        # override: hardening_el defaults true (needs vault_crowdsec_enroll_key)
+fail2ban_enabled: true                # hardening_el ships an sshd jail; the app's fail2ban role adds
+                                      # the [foreman-login] jail — both coexist (own nftables tables)
+
+# Auto-updates OFF on a Katello box. hardening_el's auto_updates defaults ON (security-only
+# dnf-automatic) but has no repo exclude — it would patch foreman/katello/pulpcore RPMs
+# out-of-band, and Foreman/Katello upgrades MUST run through foreman-installer (schema
+# migrations). Patch the box deliberately: `foreman-maintain upgrade` / re-run site.yml.
+auto_updates_enabled: false
+
+# 2FA off (key-only management)
+ssh_2fa_totp_enabled: false
+ssh_2fa_fido2_enabled: false
+
+# Integrity / audit — AIDE re-baselines here (see Katello caveat above)
+aide_enabled: true
+aide_init: true
+lynis_enabled: true
+rkhunter_enabled: true
+chkrootkit_enabled: true
+
+# (No SELinux knob — see the caveat above; the layers don't manage SELinux and it stays
+# enforcing from the Alma image, which is what Katello needs.)
+
+# No mail relay configured -> no reporting/msmtp (avoids vault_smtp_* requirement)
+security_reporting_enabled: false
+hardening_misc_msmtp: false
